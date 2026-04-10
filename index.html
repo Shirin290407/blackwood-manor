@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Blackwood Manor — Murder Mystery</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0d0c0a;--surface:#161410;--surface2:#1e1b17;
+      --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+      --text:#e8e0d4;--muted:#7a7068;--hint:#4a4540;
+      --accent:#c4a46b;--danger:#c0392b;--warn:#c9851a;
+    }
+    html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Georgia',serif;overflow:hidden}
+    .game{display:grid;grid-template-rows:auto auto auto 1fr auto auto;height:100vh;max-width:760px;margin:0 auto;border-left:0.5px solid var(--border);border-right:0.5px solid var(--border)}
+    .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:0.5px solid var(--border);background:var(--surface)}
+    .topbar-title{font-size:14px;font-weight:normal;letter-spacing:0.12em;color:var(--accent)}
+    .stats{display:flex;gap:16px}
+    .stat{font-size:11px;color:var(--muted);font-family:monospace;letter-spacing:0.1em}
+    .stat b{color:var(--text);font-weight:normal}
+    .suspects-bar{display:flex;gap:8px;padding:10px 20px;border-bottom:0.5px solid var(--border);overflow-x:auto;scrollbar-width:none;background:var(--surface)}
+    .suspects-bar::-webkit-scrollbar{display:none}
+    .suspect-btn{flex-shrink:0;padding:6px 14px;border-radius:2px;border:0.5px solid var(--border2);font-size:12px;cursor:pointer;background:transparent;color:var(--muted);transition:all 0.15s;font-family:Georgia,serif;letter-spacing:0.05em}
+    .suspect-btn:hover{color:var(--text);border-color:var(--accent)}
+    .suspect-btn.active{color:var(--accent);border-color:var(--accent);background:rgba(196,164,107,0.07)}
+    .suspect-btn.cleared{opacity:0.3;text-decoration:line-through}
+    .clues-panel{display:flex;gap:8px;flex-wrap:wrap;padding:8px 20px;min-height:38px;align-items:center;border-bottom:0.5px solid var(--border);background:var(--surface2)}
+    .clue-tag{font-size:11px;padding:3px 10px;border-radius:2px;background:rgba(201,133,26,0.15);color:var(--warn);font-family:monospace;border:0.5px solid rgba(201,133,26,0.25)}
+    .clue-empty{font-size:11px;color:var(--hint);font-style:italic}
+    .chat{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:var(--hint) transparent}
+    .msg{max-width:88%;display:flex;flex-direction:column;gap:4px;animation:pop 0.25s ease}
+    @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    .msg.narrator{align-self:center;max-width:100%}
+    .msg.suspect{align-self:flex-start}
+    .msg.player{align-self:flex-end}
+    .bubble{padding:10px 14px;border-radius:2px;font-size:13px;line-height:1.65}
+    .narrator .bubble{background:transparent;color:var(--muted);font-style:italic;text-align:center;font-size:12px;letter-spacing:0.04em;border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:8px 24px;border-radius:0}
+    .suspect .bubble{background:var(--surface);border:0.5px solid var(--border2)}
+    .player .bubble{background:rgba(196,164,107,0.12);border:0.5px solid rgba(196,164,107,0.25)}
+    .msg-label{font-size:10px;color:var(--hint);padding:0 4px;font-family:monospace;letter-spacing:0.1em}
+    .suspect .msg-label{text-align:left}
+    .player .msg-label{text-align:right}
+    .clue-badge{display:inline-block;background:rgba(201,133,26,0.15);color:var(--warn);font-size:10px;padding:2px 8px;border-radius:2px;margin-top:6px;font-family:monospace;border:0.5px solid rgba(201,133,26,0.3)}
+    .typing{align-self:flex-start;padding:10px 16px;background:var(--surface);border:0.5px solid var(--border2);border-radius:2px;display:flex;gap:5px;align-items:center}
+    .dot{width:4px;height:4px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+    .dot:nth-child(2){animation-delay:.22s}
+    .dot:nth-child(3){animation-delay:.44s}
+    @keyframes blink{0%,80%,100%{opacity:0.2}40%{opacity:1}}
+    .action-row{display:flex;gap:6px;flex-wrap:wrap;padding:8px 20px;background:var(--surface2);border-top:0.5px solid var(--border)}
+    .action-btn{font-size:11px;padding:5px 12px;border-radius:2px;border:0.5px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s;font-family:Georgia,serif}
+    .action-btn:hover{color:var(--text);border-color:var(--border2);background:var(--surface)}
+    .accuse-btn{font-size:11px;padding:5px 12px;border-radius:2px;border:0.5px solid rgba(192,57,43,0.4);background:rgba(192,57,43,0.1);color:#e05c4a;cursor:pointer;font-family:Georgia,serif;font-weight:bold;transition:all 0.15s}
+    .accuse-btn:hover{background:rgba(192,57,43,0.2)}
+    .inputbar{padding:12px 16px;border-top:0.5px solid var(--border);display:flex;gap:8px;align-items:flex-end;background:var(--surface)}
+    .inputbar textarea{flex:1;resize:none;border:0.5px solid var(--border2);border-radius:2px;padding:9px 13px;font-size:13px;font-family:Georgia,serif;color:var(--text);background:var(--surface2);outline:none;height:40px;max-height:100px;line-height:1.5;transition:border-color 0.2s}
+    .inputbar textarea::placeholder{color:var(--hint);font-style:italic}
+    .inputbar textarea:focus{border-color:rgba(196,164,107,0.5)}
+    .inputbar button{height:40px;padding:0 18px;border-radius:2px;border:0.5px solid var(--border2);background:var(--accent);color:#0d0c0a;font-size:13px;font-family:Georgia,serif;cursor:pointer;flex-shrink:0;transition:opacity 0.15s;letter-spacing:0.05em}
+    .inputbar button:disabled{opacity:0.3;cursor:not-allowed}
+  </style>
+</head>
+<body>
+<div class="game" id="game">
+  <div class="topbar">
+    <span class="topbar-title">Blackwood Manor — Case #1, 1923</span>
+    <div class="stats">
+      <div class="stat">CLUES <b id="clue-count">0</b></div>
+      <div class="stat">TURNS <b id="turn-count">0</b></div>
+    </div>
+  </div>
+  <div class="suspects-bar" id="suspects-bar"></div>
+  <div class="clues-panel" id="clues-panel"><span class="clue-empty">No clues yet — interrogate the suspects</span></div>
+  <div class="chat" id="chat"></div>
+  <div class="action-row" id="action-row"></div>
+  <div class="inputbar">
+    <textarea id="inp" placeholder="Select a suspect above, then ask them anything…"></textarea>
+    <button id="send-btn" disabled>Ask →</button>
+  </div>
+</div>
+<script>
+const SUSPECTS=[
+  {id:'eleanor',name:'Lady Eleanor',role:'The Widow',initials:'LE'},
+  {id:'jasper',name:'Dr. Jasper',role:'The Physician',initials:'DJ'},
+  {id:'millicent',name:'Miss Millicent',role:'The Niece',initials:'MM'},
+  {id:'rook',name:'Rook',role:'The Butler',initials:'RK'},
+  {id:'vivian',name:'Vivian',role:'The Artist',initials:'VN'},
+];
+const SYSTEM=`You are the AI narrator and cast of a murder mystery game set in Blackwood Manor, 1923.
+
+CASE SETUP (fixed, never change):
+- Victim: Lord Aldric Blackwood, found dead in the library at midnight, poisoned with arsenic in his brandy.
+- Killer: Miss Millicent (the niece) — she poisoned him to inherit the estate before he could change his will.
+- Key clues: (1) Millicent was seen near the library at 11pm, (2) pharmacy receipt for arsenic found in her room, (3) Lord Blackwood had just written Millicent out of his new will, (4) Lady Eleanor and Dr. Jasper were together in the drawing room all night (alibi), (5) Rook saw Millicent's gloves had green arsenic stains.
+
+SUSPECT PERSONALITIES:
+- Lady Eleanor (widow): Devastated, dramatic, long sentences. Innocent. Was with Dr. Jasper. Will mention she heard Millicent on the stairs at 11pm if pressed about that night.
+- Dr. Jasper (physician): Calm, clinical, precise. Innocent. Knows arsenic was the poison. Confirms Eleanor's alibi if pushed.
+- Miss Millicent (niece, THE KILLER): Nervous, deflects. Lies about whereabouts. Gets very defensive if asked about the pharmacy or her gloves.
+- Rook (butler): Formal, observant. Innocent. Saw Millicent near the library at 11pm. Noticed her gloves had strange green staining. Reveals this if asked what he observed.
+- Vivian (artist): Eccentric, gossipy. Innocent. Was painting. Knows about the will change — Lord Blackwood confided in her.
+
+RULES:
+- Respond IN CHARACTER as the suspect specified in context. Keep it to 2-4 sentences, atmospheric 1920s British English.
+- If NARRATOR: prefix, respond as the omniscient narrator.
+- If a new clue surfaces in your response, append exactly: [CLUE: brief clue text under 8 words]
+- Don't repeat the same clue twice.
+- If player accuses: reveal dramatically if correct (Millicent) or wrong. Correct = confession scene. Wrong = shocked denial + "the killer goes free."`;
+
+let state={activeSuspect:null,clues:[],turns:0,history:[],gameOver:false};
+const chat=document.getElementById('chat'),inp=document.getElementById('inp'),sendBtn=document.getElementById('send-btn'),cluesPanel=document.getElementById('clues-panel'),clueCount=document.getElementById('clue-count'),turnCount=document.getElementById('turn-count'),actionRow=document.getElementById('action-row'),suspectsBar=document.getElementById('suspects-bar');
+
+function renderSuspects(){
+  suspectsBar.innerHTML='';
+  SUSPECTS.forEach(s=>{
+    const btn=document.createElement('button');
+    btn.className='suspect-btn'+(state.activeSuspect===s.id?' active':'');
+    btn.textContent=s.name;
+    btn.onclick=()=>selectSuspect(s.id);
+    suspectsBar.appendChild(btn);
+  });
+}
+function selectSuspect(id){
+  if(state.gameOver)return;
+  state.activeSuspect=id;
+  const s=SUSPECTS.find(x=>x.id===id);
+  renderSuspects();renderActions();
+  addNarrator(`You approach ${s.name} — ${s.role.toLowerCase()}.`);
+  inp.placeholder=`Ask ${s.name} something...`;
+  inp.focus();
+}
+function renderActions(){
+  actionRow.innerHTML='';
+  if(!state.activeSuspect||state.gameOver)return;
+  const s=SUSPECTS.find(x=>x.id===state.activeSuspect);
+  ['Where were you at midnight?','Did you see or hear anything unusual?','What was your relationship with Lord Blackwood?','Do you suspect anyone here?'].forEach(q=>{
+    const btn=document.createElement('button');btn.className='action-btn';btn.textContent=q;
+    btn.onclick=()=>{inp.value=q;send();};actionRow.appendChild(btn);
+  });
+  const acc=document.createElement('button');acc.className='accuse-btn';
+  acc.textContent=`Accuse ${s.name}`;acc.onclick=()=>accuse(s);actionRow.appendChild(acc);
+}
+function addNarrator(text){
+  const div=document.createElement('div');div.className='msg narrator';
+  div.innerHTML=`<div class="bubble">${text}</div>`;
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
+}
+function addMessage(role,name,text,clue){
+  const div=document.createElement('div');div.className=`msg ${role}`;
+  const label=document.createElement('div');label.className='msg-label';label.textContent=name;
+  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;
+  if(clue){const b=document.createElement('div');b.className='clue-badge';b.textContent='clue discovered';bubble.appendChild(b);}
+  div.appendChild(label);div.appendChild(bubble);chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
+}
+function addTyping(){
+  const div=document.createElement('div');div.className='typing';div.id='typing-ind';
+  div.innerHTML='<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div;
+}
+function updateClues(t){
+  if(!t||state.clues.includes(t))return;
+  state.clues.push(t);clueCount.textContent=state.clues.length;
+  cluesPanel.innerHTML='';
+  state.clues.forEach(c=>{const tag=document.createElement('span');tag.className='clue-tag';tag.textContent=c;cluesPanel.appendChild(tag);});
+}
+async function callClaude(userMsg){
+  const s=SUSPECTS.find(x=>x.id===state.activeSuspect);
+  const ctx=`[Talking to: ${s.name} (${s.role})]\n[Clues found: ${state.clues.join('; ')||'none'}]\n[Player]: ${userMsg}`;
+  state.history.push({role:'user',parts:[{text:ctx}]});
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyC4dtofhWCua48jXYIkQllyqBbRq2L8HjU`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system_instruction:{parts:[{text:SYSTEM}]},contents:state.history})});
+  const data=await res.json();
+  const reply=data.candidates?.[0]?.content?.parts?.[0]?.text||'...';
+  state.history.push({role:'model',parts:[{text:reply}]});
+  const m=reply.match(/\[CLUE:\s*(.+?)\]/);
+  return{text:reply.replace(/\[CLUE:.*?\]/g,'').trim(),clue:m?m[1].trim():null};
+}
+async function send(){
+  const text=inp.value.trim();
+  if(!text||!state.activeSuspect||state.gameOver)return;
+  inp.value='';inp.style.height='40px';sendBtn.disabled=true;
+  const s=SUSPECTS.find(x=>x.id===state.activeSuspect);
+  addMessage('player','You',text,false);
+  state.turns++;turnCount.textContent=state.turns;
+  const typing=addTyping();
+  try{
+    const{text:reply,clue}=await callClaude(text);
+    typing.remove();addMessage('suspect',s.name,reply,!!clue);
+    if(clue)updateClues(clue);
+  }catch(e){typing.remove();addMessage('suspect',s.name,'(Something interrupted — try again.)',false);}
+  sendBtn.disabled=false;inp.focus();
+}
+async function accuse(suspect){
+  if(state.gameOver)return;
+  state.gameOver=true;actionRow.innerHTML='';sendBtn.disabled=true;
+  addNarrator('You rise from your chair. "I know who killed Lord Blackwood."');
+  const typing=addTyping();
+  const msg=`NARRATOR: The player has accused ${suspect.name}. Dramatically reveal if correct (Millicent) or wrong. Correct = confession breakdown. Wrong = shocked denial and killer escapes. End with a case summary.`;
+  state.history.push({role:'user',parts:[{text:msg}]});
+  try{
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyC4dtofhWCua48jXYIkQllyqBbRq2L8HjU`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system_instruction:{parts:[{text:SYSTEM}]},contents:state.history})});
+    const data=await res.json();
+    typing.remove();
+    addNarrator((data.candidates?.[0]?.content?.parts?.[0]?.text||'').replace(/\[CLUE:.*?\]/g,'').trim());
+    setTimeout(()=>addNarrator(`Case closed — ${state.clues.length} clue${state.clues.length!==1?'s':''} found in ${state.turns} turns.`),1400);
+  }catch(e){typing.remove();addNarrator('The verdict is lost to the fog of time.');}
+}
+inp.addEventListener('input',()=>{
+  sendBtn.disabled=inp.value.trim().length===0||!state.activeSuspect||state.gameOver;
+  inp.style.height='40px';inp.style.height=Math.min(inp.scrollHeight,100)+'px';
+});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+renderSuspects();
+addNarrator('Blackwood Manor, November 1923. Lord Aldric Blackwood lies dead — poisoned in his own library. Five suspects remain under the same roof. You are the detective.');
+setTimeout(()=>addNarrator('Choose a suspect above to begin your interrogation. Gather clues before you accuse.'),900);
+</script>
+</body>
+</html>
